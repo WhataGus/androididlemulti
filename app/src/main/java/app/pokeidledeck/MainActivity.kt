@@ -1,0 +1,191 @@
+package app.pokeidledeck
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import org.json.JSONObject
+
+class MainActivity : Activity(), DeckHost {
+    override lateinit var prefs: DeckPrefs
+    private lateinit var grid: DeckGrid
+    private val accounts = mutableListOf<AccountView>()
+    private val ui = Handler(Looper.getMainLooper())
+
+    private lateinit var ultraBtn: Button
+    private lateinit var echoBtn: Button
+    private lateinit var widthBtn: Button
+    private lateinit var fpsBtn: Button
+    private lateinit var screenBtn: Button
+
+    // De 20 em 20 s: o ULTRA volta sozinho (o jogo só aceita depois de entrar na conta) e o carrinho acompanha a recompra.
+    private val tick = object : Runnable {
+        override fun run() {
+            if (prefs.ultra) accounts.forEach { if (prefs.enabled(it.index)) it.setUltra(true) }
+            accounts.forEach { if (prefs.enabled(it.index)) it.readRestock { } }
+            ui.postDelayed(this, 20_000)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = DeckPrefs(this)
+        Scripts.init(this)
+
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.parseColor("#14161c"))
+        }
+        ultraBtn = barButton("⚡ ULTRA") { setUltra(!prefs.ultra) }
+        echoBtn = barButton("⇄ Eco") { prefs.echo = !prefs.echo; refreshBar() }
+        widthBtn = barButton("") { }
+        fpsBtn = barButton("") { cycleFps() }
+        screenBtn = barButton("☀ Tela") { prefs.keepScreen = !prefs.keepScreen; applyScreen(); refreshBar() }
+        bar.addView(ultraBtn)
+        bar.addView(echoBtn)
+        bar.addView(barButton("−") { changeWidth(-100) })
+        bar.addView(widthBtn)
+        bar.addView(barButton("+") { changeWidth(100) })
+        bar.addView(fpsBtn)
+        bar.addView(screenBtn)
+        root.addView(
+            HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(bar) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40))
+        )
+
+        grid = DeckGrid(this)
+        for (i in 0 until ACCOUNTS) {
+            val v = AccountView(this, i, this)
+            accounts += v
+            grid.addView(v)
+        }
+        root.addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        setContentView(root)
+
+        refreshBar()
+        applyScreen()
+        askNotificationPermission()
+        startService(Intent(this, KeepAliveService::class.java))
+        accounts.forEach { it.start() }
+        ui.postDelayed(tick, 20_000)
+    }
+
+    override fun onDestroy() {
+        ui.removeCallbacks(tick)
+        accounts.forEach { it.destroyWeb() }
+        super.onDestroy()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (grid.expanded >= 0) toggleExpand(grid.expanded) else moveTaskToBack(true)
+    }
+
+    // ---------------------------------------------------------------- DeckHost
+
+    override fun viewportWidth(): Int = if (grid.expanded >= 0) 0 else prefs.gridWidth
+
+    override fun toggleExpand(i: Int) {
+        grid.expanded = if (grid.expanded == i) -1 else i
+        accounts.forEach { it.applyViewport() }
+        refreshBar()
+    }
+
+    override fun openRestock(i: Int) {
+        RestockDialog(this, prefs, accounts[i]).show()
+    }
+
+    /** Um clique numa conta se repete nas outras. Os campos são relidos um a um: a página não escolhe o script. */
+    override fun onEcho(from: Int, json: String) {
+        if (!prefs.echo) return
+        val clean = try {
+            val o = JSONObject(json)
+            if (o.optString("eco") != "clique") return
+            JSONObject()
+                .put("path", o.getString("path").take(2000))
+                .put("tag", o.getString("tag").take(40))
+                .put("text", o.getString("text").take(80))
+                .put("fx", o.getDouble("fx").coerceIn(0.0, 1.0))
+                .put("fy", o.getDouble("fy").coerceIn(0.0, 1.0))
+                .toString()
+        } catch (e: Exception) {
+            return
+        }
+        accounts.forEach { if (it.index != from && prefs.enabled(it.index)) it.replay(clean) }
+    }
+
+    // ---------------------------------------------------------------- barra de cima
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun barButton(text: String, onClick: () -> Unit) =
+        Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+            this.text = text
+            textSize = 13f
+            minWidth = 0
+            minimumWidth = 0
+            setTextColor(Color.WHITE)
+            setOnClickListener { onClick() }
+        }
+
+    private fun refreshBar() {
+        val on = Color.parseColor("#ff9f1c")
+        ultraBtn.setTextColor(if (prefs.ultra) on else Color.WHITE)
+        ultraBtn.text = if (prefs.ultra) "⚡ ULTRA ligado" else "⚡ ULTRA"
+        echoBtn.setTextColor(if (prefs.echo) on else Color.WHITE)
+        echoBtn.text = if (prefs.echo) "⇄ Eco ligado" else "⇄ Eco"
+        widthBtn.text = "Largura ${prefs.gridWidth}"
+        widthBtn.alpha = if (grid.expanded >= 0) 0.4f else 1f
+        fpsBtn.text = if (prefs.gameFps >= 60) "FPS livre" else "FPS ${prefs.gameFps}"
+        screenBtn.setTextColor(if (prefs.keepScreen) on else Color.WHITE)
+    }
+
+    private fun setUltra(on: Boolean) {
+        prefs.ultra = on
+        accounts.forEach { if (prefs.enabled(it.index)) it.setUltra(on) }
+        refreshBar()
+    }
+
+    private fun changeWidth(delta: Int) {
+        prefs.gridWidth = (prefs.gridWidth + delta).coerceIn(500, 1600)
+        accounts.forEach { it.applyViewport() }
+        refreshBar()
+    }
+
+    private fun cycleFps() {
+        prefs.gameFps = when (prefs.gameFps) {
+            60 -> 30
+            30 -> 15
+            15 -> 10
+            else -> 60
+        }
+        accounts.forEach { it.applyFps() }
+        refreshBar()
+    }
+
+    private fun applyScreen() {
+        if (prefs.keepScreen) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    private fun askNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+    }
+}
