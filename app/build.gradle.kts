@@ -15,6 +15,16 @@ android {
         versionName = "0.1"
     }
 
+    // Chave fixa: assim cada build novo instala por cima do anterior, sem perder os logins.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("deck-debug.keystore")
+            storePassword = "android"
+            keyAlias = "deckdebug"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
