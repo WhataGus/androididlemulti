@@ -13,7 +13,7 @@ Porte para Android do [PokeIdleMulti](https://github.com/artbruno35/PokeIdleMult
 |---|---|
 | 4 contas, cada uma com perfil próprio (login/cookies separados) | Sim, pelos perfis do Android System WebView (precisa da versão 110+) |
 | Grade 2×2 ou uma conta ampliada | Sim (botão ⛶ no cabeçalho da conta; botão Voltar desampliar) |
-| ⏻ ligar/desligar conta, ⟳ recarregar, renomear, recarregar limpo, apagar dados da conta | Sim (toque no nome da conta para o menu) |
+| OFF liga/desliga conta, ⟳ recarregar, renomear, recarregar limpo, apagar dados da conta | Sim (toque no nome da conta para o menu) |
 | 🛒 Recompra de pokebolas, revives e poções | Sim, usa o mesmo `recompra.js` do deck do Windows, sem mudança |
 | ⚡ ULTRA (Modo ULTRA Economia do jogo) em todas as contas | Sim |
 | ⇄ Eco de cliques entre as contas | Sim |

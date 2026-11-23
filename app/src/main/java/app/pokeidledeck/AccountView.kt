@@ -102,7 +102,7 @@ class AccountView(ctx: Context, val index: Int, private val host: DeckHost) : Li
         header.addView(cart, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)))
         header.addView(headerButton("⟳") { reload(clean = false) }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)))
         header.addView(headerButton("⛶") { host.toggleExpand(index) }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)))
-        header.addView(headerButton("⏻") { setPower(!prefs.enabled(index)) }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)))
+        header.addView(headerButton("OFF") { setPower(!prefs.enabled(index)) }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)))
 
         note.apply {
             gravity = Gravity.CENTER
@@ -129,7 +129,7 @@ class AccountView(ctx: Context, val index: Int, private val host: DeckHost) : Li
         refreshTitle()
         if (!prefs.enabled(index)) {
             destroyWeb()
-            showNote("Conta desligada. Toque no ⏻ para ligar.")
+            showNote("Conta desligada. Toque em OFF para ligar.")
             return
         }
         buildWeb()?.loadUrl(GAME_URL)
