@@ -8,6 +8,7 @@ object Scripts {
     lateinit var echoCapture: String
     lateinit var echoReplay: String
     lateinit var frameLimit: String
+    lateinit var keepAlive: String
 
     fun init(ctx: Context) {
         fun asset(name: String) = ctx.assets.open(name).bufferedReader().use { it.readText() }
@@ -15,6 +16,7 @@ object Scripts {
         echoCapture = asset("echo_capture.js")
         echoReplay = asset("echo_replay.js")
         frameLimit = asset("frame_limit.js")
+        keepAlive = asset("keep_alive.js")
     }
 
     // Modo ULTRA Economia do próprio jogo (igual ao AccountPane.cs do deck do Windows).

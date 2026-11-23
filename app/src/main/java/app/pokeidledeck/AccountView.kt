@@ -211,12 +211,13 @@ class AccountView(ctx: Context, val index: Int, private val host: DeckHost) : Li
         }
         addStartScript(wv, Scripts.recompra)
         addStartScript(wv, Scripts.frameLimit)
+        addStartScript(wv, Scripts.keepAlive)
 
         wv.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 state.text = "carregando…"
                 fallbackScripts.forEach { view.evaluateJavascript(it, null) }
-                view.evaluateJavascript("window.__deckFps = ${prefs.gameFps};", null)
+                view.evaluateJavascript(settingsJs(), null)
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
@@ -270,10 +271,12 @@ class AccountView(ctx: Context, val index: Int, private val host: DeckHost) : Li
         web?.evaluateJavascript(Scripts.viewport(host.viewportWidth()), null)
     }
 
+    private fun settingsJs() = "window.__deckFps = ${prefs.gameFps}; window.__deckKeepOn = ${prefs.background};"
+
     fun applyFps() {
         val w = web ?: return
-        val js = "window.__deckFps = ${prefs.gameFps};"
-        w.evaluateJavascript(js, null)
+        val js = settingsJs()
+        w.evaluateJavascript(js + "; window.__deckKeepSet && window.__deckKeepSet(" + prefs.background + ");", null)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             runCatching { fpsHandler?.remove() }
             fpsHandler = WebViewCompat.addDocumentStartJavaScript(w, js, GAME_ORIGINS)

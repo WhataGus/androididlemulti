@@ -31,6 +31,15 @@ class DeckPrefs(ctx: Context) {
         get() = sp.getBoolean("keepScreen", true)
         set(v) = sp.edit().putBoolean("keepScreen", v).apply()
 
+    /** Tom inaudível que impede o Chromium de pausar a página com a tela bloqueada. */
+    var background: Boolean
+        get() = sp.getBoolean("background", true)
+        set(v) = sp.edit().putBoolean("background", v).apply()
+
+    var askedBattery: Boolean
+        get() = sp.getBoolean("askedBattery", false)
+        set(v) = sp.edit().putBoolean("askedBattery", v).apply()
+
     /** Quadros por segundo do jogo (60 = sem limite). */
     var gameFps: Int
         get() = sp.getInt("gameFps", 60)

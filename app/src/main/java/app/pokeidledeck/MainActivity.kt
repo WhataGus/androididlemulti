@@ -2,6 +2,10 @@ package app.pokeidledeck
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -28,6 +32,7 @@ class MainActivity : Activity(), DeckHost {
     private lateinit var widthBtn: Button
     private lateinit var fpsBtn: Button
     private lateinit var screenBtn: Button
+    private lateinit var bgBtn: Button
 
     // De 20 em 20 s: o ULTRA volta sozinho (o jogo só aceita depois de entrar na conta) e o carrinho acompanha a recompra.
     private val tick = object : Runnable {
@@ -61,6 +66,8 @@ class MainActivity : Activity(), DeckHost {
         bar.addView(barButton("+") { changeWidth(100) })
         bar.addView(fpsBtn)
         bar.addView(screenBtn)
+        bgBtn = barButton("♪ Fundo") { prefs.background = !prefs.background; accounts.forEach { it.applyFps() }; refreshBar() }
+        bar.addView(bgBtn)
         root.addView(
             HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(bar) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40))
@@ -78,6 +85,7 @@ class MainActivity : Activity(), DeckHost {
         refreshBar()
         applyScreen()
         askNotificationPermission()
+        askBatteryExemption()
         startService(Intent(this, KeepAliveService::class.java))
         accounts.forEach { it.start() }
         ui.postDelayed(tick, 20_000)
@@ -151,6 +159,7 @@ class MainActivity : Activity(), DeckHost {
         widthBtn.alpha = if (grid.expanded >= 0) 0.4f else 1f
         fpsBtn.text = if (prefs.gameFps >= 60) "FPS livre" else "FPS ${prefs.gameFps}"
         screenBtn.setTextColor(if (prefs.keepScreen) on else Color.WHITE)
+        bgBtn.setTextColor(if (prefs.background) on else Color.WHITE)
     }
 
     private fun setUltra(on: Boolean) {
@@ -179,6 +188,25 @@ class MainActivity : Activity(), DeckHost {
     private fun applyScreen() {
         if (prefs.keepScreen) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    /** Pede, uma vez, para o Android não restringir o app em segundo plano. */
+    private fun askBatteryExemption() {
+        val pm = getSystemService(PowerManager::class.java)
+        if (prefs.askedBattery || pm.isIgnoringBatteryOptimizations(packageName)) return
+        prefs.askedBattery = true
+        AlertDialog.Builder(this)
+            .setTitle("Rodar em segundo plano")
+            .setMessage("Para o app continuar com a tela bloqueada, permita que ele fique sem restrição de bateria. Na próxima tela, toque em Permitir.")
+            .setPositiveButton("Continuar") { _, _ ->
+                runCatching {
+                    startActivity(
+                        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+                    )
+                }
+            }
+            .setNegativeButton("Agora não", null)
+            .show()
     }
 
     private fun askNotificationPermission() {

@@ -61,6 +61,13 @@ são agressivos. Para rodar farm de verdade:
 - Em Configurações → Apps → PokeIdle Deck → Bateria, escolha **Sem restrições**.
 - Use o ⚡ ULTRA e, se esquentar, o botão **FPS** (30 ou 15).
 
+### Botão ♪ Fundo
+
+Liga um tom grave quase inaudível dentro de cada página (como se ela estivesse tocando som). O Chromium não pausa
+nem reduz o ritmo de páginas que tocam áudio, então a recompra e o jogo seguem rodando com a tela bloqueada. Não
+pede foco de áudio, então não interrompe YouTube Music/Spotify. Na primeira abertura o app pede para ficar sem
+restrição de bateria: aceite. Ainda não foi testado em aparelho; se a tela bloqueada continuar pausando o jogo, me avise o modelo do celular.
+
 ## Onde está cada coisa
 
 | Arquivo | O quê |
