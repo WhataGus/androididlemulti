@@ -23,6 +23,7 @@ import org.json.JSONObject
 
 class MainActivity : Activity(), DeckHost {
     override lateinit var prefs: DeckPrefs
+    override lateinit var extensions: ExtensionStore
     private lateinit var grid: DeckGrid
     private val accounts = mutableListOf<AccountView>()
     private val ui = Handler(Looper.getMainLooper())
@@ -46,6 +47,7 @@ class MainActivity : Activity(), DeckHost {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = DeckPrefs(this)
+        extensions = ExtensionStore(this)
         Scripts.init(this)
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
@@ -68,6 +70,7 @@ class MainActivity : Activity(), DeckHost {
         bar.addView(screenBtn)
         bgBtn = barButton("♪ Fundo") { prefs.background = !prefs.background; accounts.forEach { it.applyFps() }; refreshBar() }
         bar.addView(bgBtn)
+        bar.addView(barButton("Extensões") { ExtensionsDialog(this, extensions) { accounts.forEach { it.start() } }.show() })
         root.addView(
             HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(bar) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40))

@@ -33,6 +33,16 @@ object Scripts {
     fun restockConfigure(json: String) =
         "window.__deckRecompra ? window.__deckRecompra.configure($json) : false"
 
+    /** Estilo de uma extensão. A folha construída por script não é barrada pela CSP da página. */
+    fun css(text: String): String {
+        val q = org.json.JSONObject.quote(text)
+        return "(() => { try { const css = $q;" +
+            " if (typeof CSSStyleSheet === 'function' && document.adoptedStyleSheets !== undefined) {" +
+            " const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; }" +
+            " else { const st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st); }" +
+            " } catch (e) { } })();"
+    }
+
     /** Muda a largura com que o jogo se desenha (0 = a largura do aparelho). */
     fun viewport(width: Int): String {
         val content = if (width > 0) "width=$width" else "width=device-width, initial-scale=1"

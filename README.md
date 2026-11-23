@@ -68,6 +68,14 @@ nem reduz o ritmo de páginas que tocam áudio, então a recompra e o jogo segue
 pede foco de áudio, então não interrompe YouTube Music/Spotify. Na primeira abertura o app pede para ficar sem
 restrição de bateria: aceite. Ainda não foi testado em aparelho; se a tela bloqueada continuar pausando o jogo, me avise o modelo do celular.
 
+### Extensões (botão Extensões)
+
+Instala extensões do Chrome que só mexem na página do jogo (scripts de página). O app baixa a extensão da loja do
+Google direto no celular (nada dela fica neste repositório) e injeta nas 4 contas. Cole o link da Chrome Web Store ou o ID
+de 32 letras e toque em Instalar; depois confirme para ativar. Funciona com o **/hunt for PokeIdle**
+(ID `mhnplloljgchpfpcpbhmcokmnefodjnh`). **Não funciona ainda** com extensões que precisam de processo em segundo plano,
+popup ou `chrome.storage`, como o Rotom Sniper.
+
 ## Onde está cada coisa
 
 | Arquivo | O quê |

@@ -31,6 +31,7 @@ import org.json.JSONObject
 
 interface DeckHost {
     val prefs: DeckPrefs
+    val extensions: ExtensionStore
 
     /** Largura de desenho do jogo agora (0 = a do aparelho). */
     fun viewportWidth(): Int
@@ -53,6 +54,7 @@ class AccountView(ctx: Context, val index: Int, private val host: DeckHost) : Li
     private val handlers = mutableListOf<ScriptHandler>()
     private var fpsHandler: ScriptHandler? = null
     private val fallbackScripts = mutableListOf<String>()
+    private val idleScripts = mutableListOf<String>()
 
     private val holder = FrameLayout(ctx)
     private val note = TextView(ctx)
@@ -151,6 +153,7 @@ class AccountView(ctx: Context, val index: Int, private val host: DeckHost) : Li
         runCatching { fpsHandler?.remove() }
         fpsHandler = null
         fallbackScripts.clear()
+        idleScripts.clear()
         web?.let {
             holder.removeView(it)
             it.stopLoading()
@@ -213,6 +216,12 @@ class AccountView(ctx: Context, val index: Int, private val host: DeckHost) : Li
         addStartScript(wv, Scripts.frameLimit)
         addStartScript(wv, Scripts.keepAlive)
 
+        // Extensões instaladas: estilos e scripts de página, na ordem do manifest de cada uma.
+        for (b in host.extensions.bundles()) {
+            b.css.forEach { addStartScript(wv, Scripts.css(it)) }
+            b.scripts.forEach { if (it.atStart) addStartScript(wv, it.js) else idleScripts += it.js }
+        }
+
         wv.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 state.text = "carregando…"
@@ -222,6 +231,7 @@ class AccountView(ctx: Context, val index: Int, private val host: DeckHost) : Li
 
             override fun onPageFinished(view: WebView, url: String?) {
                 state.text = ""
+                idleScripts.forEach { view.evaluateJavascript(it, null) }
                 applyViewport()
                 pushRestock()
                 if (prefs.ultra) setUltra(true)
