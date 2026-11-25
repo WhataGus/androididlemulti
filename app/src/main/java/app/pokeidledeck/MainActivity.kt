@@ -16,7 +16,11 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.Spinner
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import org.json.JSONObject
@@ -34,6 +38,8 @@ class MainActivity : Activity(), DeckHost {
     private lateinit var fpsBtn: Button
     private lateinit var screenBtn: Button
     private lateinit var bgBtn: Button
+    private lateinit var picker: Spinner
+    private var pickerBusy = false
 
     // De 20 em 20 s: o ULTRA volta sozinho (o jogo só aceita depois de entrar na conta) e o carrinho acompanha a recompra.
     private val tick = object : Runnable {
@@ -56,6 +62,21 @@ class MainActivity : Activity(), DeckHost {
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.parseColor("#14161c"))
         }
+        // No modo 1x1: troca a conta em foco sem voltar para a grade.
+        picker = Spinner(this).apply {
+            visibility = View.GONE
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                    if (!pickerBusy && grid.expanded >= 0 && pos != grid.expanded) {
+                        grid.expanded = pos
+                        accounts.forEach { it.applyViewport() }
+                        refreshBar()
+                    }
+                }
+                override fun onNothingSelected(p: AdapterView<*>?) {}
+            }
+        }
+        bar.addView(picker)
         ultraBtn = barButton("⚡ ULTRA") { setUltra(!prefs.ultra) }
         echoBtn = barButton("⇄ Eco") { prefs.echo = !prefs.echo; refreshBar() }
         widthBtn = barButton("") { }
@@ -70,6 +91,7 @@ class MainActivity : Activity(), DeckHost {
         bar.addView(screenBtn)
         bgBtn = barButton("♪ Fundo") { prefs.background = !prefs.background; accounts.forEach { it.applyFps() }; refreshBar() }
         bar.addView(bgBtn)
+        bar.addView(barButton("Atualizar") { Updater(this).check() })
         bar.addView(barButton("Extensões") { ExtensionsDialog(this, extensions) { accounts.forEach { it.start() } }.show() })
         root.addView(
             HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(bar) },
@@ -158,6 +180,13 @@ class MainActivity : Activity(), DeckHost {
         ultraBtn.text = if (prefs.ultra) "⚡ ULTRA ligado" else "⚡ ULTRA"
         echoBtn.setTextColor(if (prefs.echo) on else Color.WHITE)
         echoBtn.text = if (prefs.echo) "⇄ Eco ligado" else "⇄ Eco"
+        pickerBusy = true
+        picker.adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, (0 until ACCOUNTS).map { prefs.name(it) }
+        )
+        if (grid.expanded >= 0) picker.setSelection(grid.expanded, false)
+        picker.visibility = if (grid.expanded >= 0) View.VISIBLE else View.GONE
+        picker.post { pickerBusy = false }
         widthBtn.text = "Largura ${prefs.gridWidth}"
         widthBtn.alpha = if (grid.expanded >= 0) 0.4f else 1f
         fpsBtn.text = if (prefs.gameFps >= 60) "FPS livre" else "FPS ${prefs.gameFps}"

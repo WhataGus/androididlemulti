@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -30,3 +32,12 @@ jobs:
         with:
           name: PokeIdleDeck-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publicar a versao (para o botao Atualizar do app)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ github.event.head_commit.message }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk PokeIdleDeck.apk
+          gh release create "build-${{ github.run_number }}" PokeIdleDeck.apk \
+            --title "Build ${{ github.run_number }}" --notes "$NOTES" --latest

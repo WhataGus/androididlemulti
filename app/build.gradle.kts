@@ -11,7 +11,8 @@ android {
         applicationId = "app.pokeidledeck"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
+        // O número do build do GitHub: cada build novo é "mais novo" que o anterior.
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "0.1"
     }
 
@@ -42,4 +43,5 @@ android {
 
 dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
+    implementation("androidx.core:core:1.13.1")
 }
