@@ -70,19 +70,49 @@ class ExtensionStore(ctx: Context) {
             return
         }
         Thread {
-            val r = runCatching { installBlocking(id) }
+            val r = runCatching { installBlocking(id, download(id)) }
             ui.post { done(r) }
         }.start()
     }
 
-    private fun installBlocking(id: String): ExtInfo {
-        val bytes = download(id)
-        val tmp = File(root, "$id.tmp")
+    /** Instala de um .zip (extensão solta, fora da loja). O ID vem do nome da extensão: reinstalar atualiza. */
+    fun installBytes(bytes: ByteArray, done: (Result<ExtInfo>) -> Unit) {
+        Thread {
+            val r = runCatching {
+                require(bytes.size < 40_000_000) { "Arquivo grande demais." }
+                installBlocking(null, bytes)
+            }
+            ui.post { done(r) }
+        }.start()
+    }
+
+    private fun idFromName(name: String): String {
+        val h = java.security.MessageDigest.getInstance("SHA-256").digest(name.toByteArray())
+        return buildString { for (i in 0 until 16) { val v = h[i].toInt() and 255; append('a' + (v shr 4)); append('a' + (v and 15)) } }
+    }
+
+    /** Se o zip trouxe uma pasta com tudo dentro, sobe o conteúdo um nível. */
+    private fun flatten(dir: File) {
+        if (File(dir, "manifest.json").isFile) return
+        val subs = dir.listFiles()?.filter { it.isDirectory && File(it, "manifest.json").isFile } ?: return
+        if (subs.size != 1) return
+        val sub = subs[0]
+        val tmp = File(dir, "__flatten")
+        require(sub.renameTo(tmp)) { "Não consegui organizar o zip." }
+        tmp.listFiles()?.forEach { it.renameTo(File(dir, it.name)) }
+        tmp.deleteRecursively()
+    }
+
+    private fun installBlocking(knownId: String?, bytes: ByteArray): ExtInfo {
+        val tmp = File(root, "install.tmp")
         tmp.deleteRecursively()
         tmp.mkdirs()
         try {
             unzip(bytes, zipStart(bytes), tmp)
+            flatten(tmp)
+            require(File(tmp, "manifest.json").isFile) { "Não achei o manifest.json dentro do zip." }
             val m = JSONObject(File(tmp, "manifest.json").readText())
+            val id = knownId ?: idFromName(m.optString("name", "extensao"))
             val scripts = m.optJSONArray("content_scripts")
             val targets = (0 until (scripts?.length() ?: 0)).count { matchesGame(scripts!!.getJSONObject(it)) }
             require(targets > 0) { "Essa extensão não é para o pokeidle.io." }
@@ -128,6 +158,7 @@ class ExtensionStore(ctx: Context) {
 
     /** Onde o zip começa dentro do .crx. */
     private fun zipStart(b: ByteArray): Int {
+        if (b.size > 4 && b[0] == 0x50.toByte() && b[1] == 0x4B.toByte()) return 0 // já é um zip puro
         require(b.size > 16 && String(b, 0, 4, Charsets.US_ASCII) == "Cr24") {
             "A loja não devolveu uma extensão. Confira o ID."
         }

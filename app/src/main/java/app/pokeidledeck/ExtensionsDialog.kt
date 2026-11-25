@@ -15,6 +15,7 @@ import android.widget.TextView
 class ExtensionsDialog(
     private val ctx: Context,
     private val store: ExtensionStore,
+    private val onPickZip: () -> Unit,
     private val onChanged: () -> Unit
 ) {
     private var changed = false
@@ -49,6 +50,10 @@ class ExtensionsDialog(
         col.addView(Button(ctx).apply {
             text = "Instalar"
             setOnClickListener { install() }
+        })
+        col.addView(Button(ctx).apply {
+            text = "Instalar de um arquivo .zip"
+            setOnClickListener { onPickZip() }
         })
         col.addView(Button(ctx).apply {
             text = "Preencher com o /hunt for PokeIdle"
@@ -94,7 +99,17 @@ class ExtensionsDialog(
 
     private fun install() {
         status.text = "Baixando…"
-        store.install(input.text.toString()) { r ->
+        store.install(input.text.toString()) { handle(it) }
+    }
+
+    /** Chamado pela tela principal com o conteúdo do .zip escolhido. */
+    fun installBytes(bytes: ByteArray) {
+        status.text = "Instalando…"
+        store.installBytes(bytes) { handle(it) }
+    }
+
+    private fun handle(r: Result<ExtInfo>) {
+        run {
             r.onSuccess { info ->
                 status.text = ""
                 input.setText("")

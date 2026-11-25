@@ -31,6 +31,8 @@ class MainActivity : Activity(), DeckHost {
     override lateinit var runtime: ExtRuntime
     private val touched = LongArray(ACCOUNTS) { it.toLong() }
     private lateinit var panelBtn: Button
+    private var extDialog: ExtensionsDialog? = null
+    private val PICK_ZIP = 77
     private lateinit var grid: DeckGrid
     private val accounts = mutableListOf<AccountView>()
     private val ui = Handler(Looper.getMainLooper())
@@ -103,11 +105,15 @@ class MainActivity : Activity(), DeckHost {
         panelBtn = barButton("Painel") { runtime.fireAction() }
         bar.addView(panelBtn)
         bar.addView(barButton("Extensões") {
-            ExtensionsDialog(this, extensions) {
+            ExtensionsDialog(this, extensions, onPickZip = {
+                startActivityForResult(
+                    Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_ZIP
+                )
+            }) {
                 runtime.sync()
                 accounts.forEach { it.start() }
                 refreshBar()
-            }.show()
+            }.also { extDialog = it }.show()
         })
         root.addView(
             HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(bar) },
@@ -137,6 +143,20 @@ class MainActivity : Activity(), DeckHost {
         ui.removeCallbacks(tick)
         accounts.forEach { it.destroyWeb() }
         super.onDestroy()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data ?: return
+        if (requestCode != PICK_ZIP || resultCode != RESULT_OK) return
+        Thread {
+            val b = runCatching { contentResolver.openInputStream(uri)!!.use { it.readBytes() } }
+            ui.post {
+                b.onSuccess { extDialog?.installBytes(it) }
+                    .onFailure { android.widget.Toast.makeText(this, "Não consegui ler o arquivo.", android.widget.Toast.LENGTH_LONG).show() }
+            }
+        }.start()
     }
 
     @Deprecated("Deprecated in Java")

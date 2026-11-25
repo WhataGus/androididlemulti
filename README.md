@@ -73,7 +73,9 @@ restrição de bateria: aceite. Ainda não foi testado em aparelho; se a tela bl
 Instala extensões do Chrome que só mexem na página do jogo (scripts de página). O app baixa a extensão da loja do
 Google direto no celular (nada dela fica neste repositório) e injeta nas 4 contas. Cole o link da Chrome Web Store ou o ID
 de 32 letras e toque em Instalar; depois confirme para ativar. Funciona com o **/hunt for PokeIdle**
-(ID `mhnplloljgchpfpcpbhmcokmnefodjnh`). Extensões que usam `chrome.*` (armazenamento, mensagens, processo em segundo plano e botão na barra, como o
+(ID `mhnplloljgchpfpcpbhmcokmnefodjnh`). Extensão solta (fora da loja)? Use **Instalar de um arquivo .zip** e escolha o zip no celular.
+
+Extensões que usam `chrome.*` (armazenamento, mensagens, processo em segundo plano e botão na barra, como o
 PokeIdle Opportunity Hunter) têm suporte **experimental**: o app simula o `chrome.storage`, as mensagens e as abas (as 4 contas
 fazem o papel de 4 abas), roda o `background.js` num WebView escondido e abre o painel da extensão numa janela (botão **Painel**).
 Só uma extensão desse tipo por vez.
