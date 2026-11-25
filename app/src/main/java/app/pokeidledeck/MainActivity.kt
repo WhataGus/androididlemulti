@@ -28,6 +28,9 @@ import org.json.JSONObject
 class MainActivity : Activity(), DeckHost {
     override lateinit var prefs: DeckPrefs
     override lateinit var extensions: ExtensionStore
+    override lateinit var runtime: ExtRuntime
+    private val touched = LongArray(ACCOUNTS) { it.toLong() }
+    private lateinit var panelBtn: Button
     private lateinit var grid: DeckGrid
     private val accounts = mutableListOf<AccountView>()
     private val ui = Handler(Looper.getMainLooper())
@@ -54,6 +57,11 @@ class MainActivity : Activity(), DeckHost {
         super.onCreate(savedInstanceState)
         prefs = DeckPrefs(this)
         extensions = ExtensionStore(this)
+        runtime = ExtRuntime(this, extensions) {
+            accounts.map {
+                TabInfo(it.index + 1, it.currentUrl(), if (grid.expanded == it.index) System.currentTimeMillis() else touched[it.index])
+            }
+        }
         Scripts.init(this)
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
@@ -92,7 +100,15 @@ class MainActivity : Activity(), DeckHost {
         bgBtn = barButton("♪ Fundo") { prefs.background = !prefs.background; accounts.forEach { it.applyFps() }; refreshBar() }
         bar.addView(bgBtn)
         bar.addView(barButton("Atualizar") { Updater(this).check() })
-        bar.addView(barButton("Extensões") { ExtensionsDialog(this, extensions) { accounts.forEach { it.start() } }.show() })
+        panelBtn = barButton("Painel") { runtime.fireAction() }
+        bar.addView(panelBtn)
+        bar.addView(barButton("Extensões") {
+            ExtensionsDialog(this, extensions) {
+                runtime.sync()
+                accounts.forEach { it.start() }
+                refreshBar()
+            }.show()
+        })
         root.addView(
             HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(bar) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40))
@@ -112,6 +128,7 @@ class MainActivity : Activity(), DeckHost {
         askNotificationPermission()
         askBatteryExemption()
         startService(Intent(this, KeepAliveService::class.java))
+        runtime.sync()
         accounts.forEach { it.start() }
         ui.postDelayed(tick, 20_000)
     }
@@ -132,6 +149,7 @@ class MainActivity : Activity(), DeckHost {
     override fun viewportWidth(): Int = if (grid.expanded >= 0) 0 else prefs.gridWidth
 
     override fun toggleExpand(i: Int) {
+        if (grid.expanded >= 0) touched[grid.expanded] = System.currentTimeMillis()
         grid.expanded = if (grid.expanded == i) -1 else i
         accounts.forEach { it.applyViewport() }
         refreshBar()
@@ -180,6 +198,9 @@ class MainActivity : Activity(), DeckHost {
         ultraBtn.text = if (prefs.ultra) "⚡ ULTRA ligado" else "⚡ ULTRA"
         echoBtn.setTextColor(if (prefs.echo) on else Color.WHITE)
         echoBtn.text = if (prefs.echo) "⇄ Eco ligado" else "⇄ Eco"
+        panelBtn.visibility = if (extensions.chromeExtension()
+                ?.let { extensions.manifest(it)?.has("action") } == true
+        ) View.VISIBLE else View.GONE
         pickerBusy = true
         picker.adapter = ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item, (0 until ACCOUNTS).map { prefs.name(it) }

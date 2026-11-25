@@ -11,7 +11,13 @@ import java.net.URL
 import java.util.zip.ZipInputStream
 
 class ExtScript(val js: String, val atStart: Boolean)
-class ExtBundle(val id: String, val css: List<String>, val scripts: List<ExtScript>)
+class ExtBundle(
+    val id: String,
+    val css: List<String>,
+    val scripts: List<ExtScript>,
+    val needsChrome: Boolean,
+    val manifest: JSONObject
+)
 class ExtInfo(val id: String, val name: String, val version: String, val enabled: Boolean, val notes: String)
 
 /**
@@ -81,10 +87,10 @@ class ExtensionStore(ctx: Context) {
             val targets = (0 until (scripts?.length() ?: 0)).count { matchesGame(scripts!!.getJSONObject(it)) }
             require(targets > 0) { "Essa extensão não é para o pokeidle.io." }
             val notes = mutableListOf<String>()
-            if (m.has("background")) notes += "usa um processo em segundo plano (não roda aqui)"
-            if (m.has("action") || m.has("browser_action")) notes += "tem um botão/popup na barra do Chrome (não aparece aqui)"
+            if (m.has("background")) notes += "usa processo em segundo plano e APIs do Chrome (suporte experimental; só uma extensão assim por vez)"
+            if (m.has("action") || m.has("browser_action")) notes += "tem um botão na barra do Chrome (aparece como botão Painel)"
             val perms = m.optJSONArray("permissions")?.toString() ?: ""
-            if (perms.contains("storage")) notes += "usa chrome.storage (pode não funcionar)"
+            if (perms.contains("storage")) notes += "usa chrome.storage (suporte experimental)"
             val rawName = m.optString("name", id)
             val name = if (rawName.startsWith("__MSG_")) id else rawName
             val dest = File(root, id)
@@ -165,6 +171,14 @@ class ExtensionStore(ctx: Context) {
         return f.readText()
     }
 
+    fun dir(id: String): String = File(root, id).path
+
+    fun manifest(id: String): JSONObject? =
+        runCatching { JSONObject(File(File(root, id), "manifest.json").readText()) }.getOrNull()
+
+    /** A extensão ligada que usa chrome.* (só uma por vez). */
+    fun chromeExtension(): String? = bundles().firstOrNull { it.needsChrome }?.id
+
     /** Os scripts e estilos das extensões ligadas, na ordem do manifest (só os que miram o pokeidle.io). */
     fun bundles(): List<ExtBundle> {
         cache?.let { return it }
@@ -185,7 +199,9 @@ class ExtensionStore(ctx: Context) {
                 val jsFiles = cs.optJSONArray("js")
                 for (k in 0 until (jsFiles?.length() ?: 0)) read(dir, jsFiles!!.getString(k))?.let { js += ExtScript(it, atStart) }
             }
-            out += ExtBundle(info.id, css, js)
+            val usesChrome = m.has("background") ||
+                js.any { Regex("\\bchrome\\.(storage|runtime|tabs|windows|action)").containsMatchIn(it.js) }
+            out += ExtBundle(info.id, css, js, usesChrome, m)
         }
         cache = out
         return out

@@ -32,6 +32,7 @@ import org.json.JSONObject
 interface DeckHost {
     val prefs: DeckPrefs
     val extensions: ExtensionStore
+    val runtime: ExtRuntime
 
     /** Largura de desenho do jogo agora (0 = a do aparelho). */
     fun viewportWidth(): Int
@@ -127,6 +128,8 @@ class AccountView(ctx: Context, val index: Int, private val host: DeckHost) : Li
 
     // ---------------------------------------------------------------- ciclo de vida
 
+    fun currentUrl(): String = web?.url ?: ""
+
     fun start() {
         refreshTitle()
         if (!prefs.enabled(index)) {
@@ -154,6 +157,7 @@ class AccountView(ctx: Context, val index: Int, private val host: DeckHost) : Li
         fpsHandler = null
         fallbackScripts.clear()
         idleScripts.clear()
+        host.runtime.detach("acct$index")
         web?.let {
             holder.removeView(it)
             it.stopLoading()
@@ -217,7 +221,14 @@ class AccountView(ctx: Context, val index: Int, private val host: DeckHost) : Li
         addStartScript(wv, Scripts.keepAlive)
 
         // Extensões instaladas: estilos e scripts de página, na ordem do manifest de cada uma.
+        var shimmed = false
         for (b in host.extensions.bundles()) {
+            if (b.needsChrome) {
+                if (shimmed) continue // só uma extensão com chrome.* por vez
+                shimmed = true
+                host.runtime.attach(wv, "acct$index", GAME_ORIGINS)
+                addStartScript(wv, Scripts.chromeCtx("acct$index", b.id, b.manifest) + Scripts.chromeShim)
+            }
             b.css.forEach { addStartScript(wv, Scripts.css(it)) }
             b.scripts.forEach { if (it.atStart) addStartScript(wv, it.js) else idleScripts += it.js }
         }

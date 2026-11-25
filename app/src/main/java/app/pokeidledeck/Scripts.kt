@@ -9,6 +9,7 @@ object Scripts {
     lateinit var echoReplay: String
     lateinit var frameLimit: String
     lateinit var keepAlive: String
+    lateinit var chromeShim: String
 
     fun init(ctx: Context) {
         fun asset(name: String) = ctx.assets.open(name).bufferedReader().use { it.readText() }
@@ -17,6 +18,7 @@ object Scripts {
         echoReplay = asset("echo_replay.js")
         frameLimit = asset("frame_limit.js")
         keepAlive = asset("keep_alive.js")
+        chromeShim = asset("chrome_shim.js")
     }
 
     // Modo ULTRA Economia do próprio jogo (igual ao AccountPane.cs do deck do Windows).
@@ -32,6 +34,11 @@ object Scripts {
 
     fun restockConfigure(json: String) =
         "window.__deckRecompra ? window.__deckRecompra.configure($json) : false"
+
+    /** Antes do chrome_shim.js: diz ao shim quem é a extensão e onde estão os arquivos dela. */
+    fun chromeCtx(cid: String, ext: String, manifest: org.json.JSONObject?): String =
+        "window.__deckCtx = " + org.json.JSONObject().put("cid", cid).put("ext", ext)
+            .put("base", "$ASSET_ORIGIN/ext/$ext/").put("manifest", manifest ?: org.json.JSONObject()).toString() + ";\n"
 
     /** Estilo de uma extensão. A folha construída por script não é barrada pela CSP da página. */
     fun css(text: String): String {
