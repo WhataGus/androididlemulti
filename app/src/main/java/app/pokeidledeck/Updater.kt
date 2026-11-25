@@ -50,7 +50,7 @@ class Updater(private val act: Activity) {
         c.readTimeout = 20_000
         c.setRequestProperty("Accept", "application/vnd.github+json")
         check(c.responseCode == 200) { "GitHub respondeu ${c.responseCode}" }
-        val j = JSONObject(c.inputStream.use { it.readText() })
+        val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
         val tag = j.optString("tag_name")
         val build = Regex("\\d+").find(tag)?.value?.toLongOrNull() ?: return null
         val assets = j.optJSONArray("assets") ?: return null
